@@ -21,6 +21,7 @@ zip_store	.vfs0:.vfx:.ogv:.nx
 
 # ---- Memory ----
 # main.npdm declares 0 MB system resource (39-bit address space); measured on Poco F7 Turnip run (0100D4900E82C000-20261213-141347.log): heap 1.98 GB (heap region 3.25 GB), peak footprint 1,312 MiB vs app_pool 3.21 GB.
+address_space	39
 mem_reserve	0x100000000
 mem_alias	0x10000000
 mem_stack	0x10000000
