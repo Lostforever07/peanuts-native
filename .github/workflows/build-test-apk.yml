@@ -1,4 +1,4 @@
-name: Build Atelier Metro Test APK
+name: Build Metro 2033 Redux Test APK
 
 on:
   push:
@@ -55,7 +55,7 @@ jobs:
           mkdir -p /tmp/peanuts-stage
           zsh peanuts/scripts/ondevice-stage.sh /tmp/peanuts-stage
 
-      - name: Build Peanuts test APK (Atelier Metro only)
+      - name: Build Peanuts test APK (Metro 2033 Redux only)
         run: |
           export ANDROID_NDK_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk/28.2.13676358"
           cd android/app
@@ -63,7 +63,7 @@ jobs:
             -PnxApp=peanuts \
             -PnxAppId=peanutstest \
             -PnxLabel="Peanuts Metro" \
-            -PnxGames=0100544020572000 \
+            -PnxGames=0100D4900E82C000 \
             -PnxPackStage=/tmp/peanuts-stage/stage
 
       - name: Upload Test APK
