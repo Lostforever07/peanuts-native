@@ -10,7 +10,6 @@ program_id	0100544020572000
 name	Atelier Yumia: The Alchemist of Memories & the Envisioned Land
 ipa	AtelierYumiaTheAlchemistOfMemoriesAndTheEnvisionedLand.ipa
 app_category	public.app-category.role-playing-games
-pad_layout	full
 
 # ---- Versions ----
 build	v917504	1.7.0	main=b7431b2671e05764a90ef00f44aa245c	subsdk1=14765b1d77b12d8654ea87a61c65e2b1	sdk=f118ae1c2e7728471aaf1a0d58484968
@@ -21,7 +20,7 @@ shader_versions	v917504
 # not loaded, main takes nothing from them the host does not supply: subsdk0 (nn::pcm)
 modules	main subsdk1 sdk
 romfs_marker	Motor/ReleasePackage/KIDS_PLATFORM_NX/release/0x80a0777c.fdata
-zip_store	.fdata:.file:.kbm:.pak:.rdb:.webm:.metallib
+zip_store	.fdata:.file:.kbm:.pak:.rdb:.webm
 
 # ---- Memory ----
 # Measured on Poco F7 device runs (0100544020572000-20261212-123014.log, 0100544020572000-20261212-155635.log):
