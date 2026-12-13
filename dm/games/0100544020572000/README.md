@@ -17,7 +17,6 @@ Playable (29.9 to 30.0 FPS stable in intro and open world on Turnip Gen8 V39-pat
 ## Open
 
 - Turnip Gen8 V39-patched can hit a GPU hang (`VK_ERROR_DEVICE_LOST -4`) on a cold pipeline cache or when watching the full opening cutscene (frame 3701); skipping the cutscene or reopening once pipelines are cached avoids it.
-- Requires #2869 (zero-size `SVC 0x2C`/`0x2D` no-op in `dm/host/hle_svc.c`) for area loads; without it, `BackGoundJob:BGJobWorker` aborts with `0xD401` at `sdk+0x13c7cc` during area load.
 
 ## Notes
 
