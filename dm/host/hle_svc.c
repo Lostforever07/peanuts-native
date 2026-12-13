@@ -684,6 +684,17 @@ static uint32_t process_perm(uint64_t *regs) {
 
 int svc_thread(int num, uint64_t *regs);   // hle_thread.c: thread and synchronization kind
 
+// TEMP TRACE for #2869 (build-apk/atelier-yumia only)
+typedef struct { uint64_t id, subid, val, ret; uintptr_t lr; uint64_t pc; } gi_rec_t;
+static gi_rec_t g_gi_ring[32];
+static uint32_t g_gi_pos;
+static pthread_mutex_t g_gi_lock = PTHREAD_MUTEX_INITIALIZER;
+static void gi_record(uint64_t id, uint64_t subid, uint64_t val, uint64_t ret, uintptr_t lr, uint64_t pc) {
+    pthread_mutex_lock(&g_gi_lock);
+    g_gi_ring[g_gi_pos++ & 31] = (gi_rec_t){ id, subid, val, ret, lr, pc };
+    pthread_mutex_unlock(&g_gi_lock);
+}
+
 uint64_t svc_dispatch(int num, uint64_t *regs, uint64_t orig_addr) {
     { void hlecount_svc(int); hlecount_svc(num); }   // DM_HLECOUNT: svc counts by number
     mem_init();
@@ -847,8 +858,32 @@ uint64_t svc_dispatch(int num, uint64_t *regs, uint64_t orig_addr) {
     }
     case 0x2C: case 0x2D: {  // MapPhysicalMemory / UnmapPhysicalMemory(addr, size): only allowed inside the alias region (used by the SDK's VammManager)
         uintptr_t a = regs[0]; size_t size = regs[1];
-        if (!size && !(a & 0xfff) && memory_contains((uintptr_t)g_alias, g_alias_cap, a, 0)) { regs[0] = 0; return 0; }
-        if (!size && !(a & 0xfff) && a >= (uintptr_t)g_alias && a <= (uintptr_t)g_alias + g_alias_cap) { regs[0] = 0; return 0; }
+        if (!size && !(a & 0xfff) && a >= (uintptr_t)g_alias && a <= (uintptr_t)g_alias + g_alias_cap) {
+            static _Atomic int zhits = 0;
+            int hit = atomic_fetch_add(&zhits, 1);
+            if (hit < 10) {
+                module_t *mm = module_of((void *)regs[30]);
+                LOG("[svc-zero#%d] SVC %#x addr=%p (alias=%p..%p, off=%#llx, rem=%#llx) caller=%s lr=%p pc=%#llx heap_cur=%#llx alias_mapped=%#llx",
+                    hit, num, (void *)a, g_alias, (void *)((uintptr_t)g_alias + g_alias_cap),
+                    (unsigned long long)(a - (uintptr_t)g_alias),
+                    (unsigned long long)(((uintptr_t)g_alias + g_alias_cap) - a),
+                    mm ? mm->name : "?", (void *)regs[30], (unsigned long long)orig_addr,
+                    (unsigned long long)g_heap_cur, (unsigned long long)atomic_load(&g_alias_mapped));
+                dm_backtrace(regs[29]);
+                pthread_mutex_lock(&g_gi_lock);
+                uint32_t end = g_gi_pos, start = end > 32 ? end - 32 : 0;
+                for (uint32_t i = start; i < end; i++) {
+                    gi_rec_t r = g_gi_ring[i & 31];
+                    module_t *gm = module_of((void *)r.lr);
+                    LOG("[svc-zero#%d]   GetInfo[%u] id=%llu(%#llx) subid=%llu -> val=%#llx ret=%#llx caller=%s lr=%p pc=%#llx",
+                        hit, i, (unsigned long long)r.id, (unsigned long long)r.id, (unsigned long long)r.subid,
+                        (unsigned long long)r.val, (unsigned long long)r.ret,
+                        gm ? gm->name : "?", (void *)r.lr, (unsigned long long)r.pc);
+                }
+                pthread_mutex_unlock(&g_gi_lock);
+            }
+            regs[0] = 0; return 0;
+        }
         if (!size || ((a | size) & 0xfff) || !memory_contains((uintptr_t)g_alias, g_alias_cap, a, size)) {
             LOG("SVC %#x outside the alias region %p+%#zx", num, (void *)a, size); regs[0] = 0xD401; return 0;
         }
@@ -991,12 +1026,13 @@ uint64_t svc_dispatch(int num, uint64_t *regs, uint64_t orig_addr) {
             // PEANUTS(upstream-candidate): Horizon returns ResultInvalidEnumValue (0xf001) without clobbering x1 for invalid InfoTypes >= 64 (NBA 2K26 probes InfoType 0x55 and verifies x1 stays 0x55)
             if (id >= 64) {
                 static uint64_t seen_hi; if (seen_hi != id) { seen_hi = id; LOG("svc GetInfo: invalid info type %#llx (ResultInvalidEnumValue, x1 preserved)", (unsigned long long)id); }
-                regs[0] = 0xf001; return 0;
+                gi_record(id, regs[3], regs[1], 0xf001, regs[30], orig_addr); regs[0] = 0xf001; return 0;
             }
             static uint8_t seen[64]; if (!seen[id]) { seen[id] = 1; LOG("[RED] svc GetInfo: unknown info type %llu (answered 0)", (unsigned long long)id); }
             v = 0; break;
         }
         }
+        gi_record(id, regs[3], v, 0, regs[30], orig_addr);
         regs[0] = 0; regs[1] = v; return 0;
     }
     case 0x07: {   // PEANUTS: ExitProcess. Program N (1-15) of a multi-program application goes back to program 0, as leaving it on the console does (SONIC X SHADOW
